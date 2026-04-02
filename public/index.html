@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login Page</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div class="container">
+    <div id="loginForm">
+      <h2>Login</h2>
+      <form id="loginFormElem" method="POST">
+        <input type="email" name="email" placeholder="Email Address" required/>
+        <input type="password" name="password" placeholder="Password" required/>
+        <button type="submit">Sign In</button>
+      </form>
+      <div style="text-align: center;">
+        <h3>or</h3>
+      </div>
+
+      <!-- Google Sign-In -->
+      <div id="g_id_onload"
+           data-client_id="293637321125-j2l0op7htu1i5ep63re9bhihh2s2dai0.apps.googleusercontent.com"
+           data-context="signin"
+           data-ux_mode="popup"
+           data-callback="handleCredentialResponse"
+           data-auto_prompt="false">
+      </div>
+
+      <div class="g_id_signin"
+           data-type="standard"
+           data-size="large"
+           data-theme="outline"
+           data-text="sign_in_with"
+           data-shape="rectangular"
+           data-logo_alignment="left">
+      </div>
+
+      <div class="extra-links">
+        <a href="#" onclick="toggleForm()">Don't have an account? Register</a>
+        <a href="/forgot-password">Forgot Password?</a>
+      </div>
+    </div>
+
+    <div id="registerForm" class="hidden">
+      <h2>Register</h2>
+      <form id="registerFormElem" method="POST">
+        <input type="text" name="name" placeholder="Full Name" required/>
+        <input type="tel" name="mobile" placeholder="Mobile Number" required/>
+        <input type="email" name="email" placeholder="Email Address" required/>
+        <input type="password" name="password" placeholder="Create Password" required/>
+        <input type="password" name="confirm_password" placeholder="Confirm Password" required/>
+        <button type="submit">Register</button>
+      </form>
+      <div class="extra-links">
+        <a href="#" onclick="toggleForm()">Already have an account? Sign In</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleForm() {
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      loginForm.classList.toggle('hidden');
+      registerForm.classList.toggle('hidden');
+    }
+
+    // Handle login form submit
+    document.getElementById('loginFormElem').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const data = Object.fromEntries(formData.entries());
+      const res = await fetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      alert(result.message);
+      if (res.ok) {
+        localStorage.setItem('user', JSON.stringify(result.user));
+        window.location.href = '/home.html';
+      }
+    });
+
+    // Handle register form submit
+    document.getElementById('registerFormElem').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const data = Object.fromEntries(formData.entries());
+      const res = await fetch('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      alert(result.message);
+      if (res.ok) {
+        // After registration, auto-login and redirect to home
+        const loginRes = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: data.email, password: data.password })
+        });
+        const loginResult = await loginRes.json();
+        if (loginRes.ok) {
+          localStorage.setItem('user', JSON.stringify(loginResult.user));
+          window.location.href = '/home.html';
+        } else {
+          toggleForm();
+        }
+      }
+    });
+
+    function handleCredentialResponse(response) {
+      // Send Google credential to backend for verification
+      fetch('/auth/google-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: response.credential })
+      })
+      .then(res => res.json())
+      .then(result => {
+        alert(result.message);
+        if (result.user) {
+          localStorage.setItem('user', JSON.stringify(result.user));
+          window.location.href = '/home.html';
+        }
+      });
+    }
+  </script>
+</body>
+</html>
